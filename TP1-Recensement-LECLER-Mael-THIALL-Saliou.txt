@@ -1,0 +1,164 @@
+import csv
+import matplotlib.pyplot as plt
+
+aglo_imm = ["Appoigny", "Auxerre", "Monéteau", "Perrigny", "Saint-Georges-sur-Baulche"]
+
+aglo_total = [
+    "Appoigny", "Augy", "Auxerre", "Bleigny-le-Carreau", "Branches",
+    "Champs-sur-Yonne", "Charbuy", "Chevannes", "Chitry", "Coulanges-la-Vineuse",
+    "Escamps", "Escolives-Sainte-Camille", "Gurgy", "Gy-l'Évêque", "Irancy",
+    "Jussy", "Lindry", "Monéteau", "Montigny-la-Resle", "Perrigny", "Quenne",
+    "Saint-Bris-le-Vineux", "Saint-Georges-sur-Baulche", "Vallan", "Venoy",
+    "Villefargeau", "Villeneuve-Saint-Salves", "Vincelles", "Vincelottes"
+]
+
+annees = [2008, 2016, 2021, 2023]
+deps_bourgogne = {'21', '58', '71', '89'} 
+
+nom_vers_code = {}
+code_vers_nom = {}
+pop_yonne = {a: {} for a in annees}
+pop_bourgogne = {a: 0 for a in annees}     
+
+# 2023
+with open('donnees_2023.csv', mode='r', encoding='utf-8') as f:
+    lecteur = csv.DictReader(f, delimiter=';')
+    for ligne in lecteur:
+        code_com = ligne['COM'].zfill(5)
+        dep = code_com[:2]
+        ptot = int(ligne['PTOT'])
+        if dep in deps_bourgogne: 
+            pop_bourgogne[2023] += ptot
+        if dep == '89':
+            nom = ligne['Commune'].strip()
+            nom_vers_code[nom] = code_com
+            code_vers_nom[code_com] = nom
+            pop_yonne[2023][code_com] = ptot
+
+# 2021
+with open('donnees_2021.csv', mode='r', encoding='utf-8') as f:
+    lecteur = csv.DictReader(f, delimiter=';')
+    for ligne in lecteur:
+        code_com = ligne['COM'].zfill(5)
+        dep = code_com[:2]
+        ptot = int(ligne['PTOT'])
+        if dep in deps_bourgogne:
+            pop_bourgogne[2021] += ptot
+        if dep == '89':
+            pop_yonne[2021][code_com] = ptot
+
+# 2016
+with open('donnees_2016.csv', mode='r', encoding='utf-8') as f:
+    lecteur = csv.DictReader(f, delimiter=',')
+    for ligne in lecteur:
+        dep = ligne['Code département'].zfill(2)
+        ptot = int(ligne['Population totale'])
+        if dep in deps_bourgogne:
+            pop_bourgogne[2016] += ptot
+        if dep == '89':
+            code_com = dep + ligne['Code commune'].zfill(3)
+            pop_yonne[2016][code_com] = ptot
+
+# 2008
+with open('donnees_2008.csv', mode='r', encoding='utf-8') as f:
+    lecteur = csv.DictReader(f, delimiter=',')
+    for ligne in lecteur:
+        dep = ligne['Code département'].zfill(2)
+        ptot = int(ligne['Population totale'])
+        if dep in deps_bourgogne:
+            pop_bourgogne[2008] += ptot
+        if dep == '89':
+            code_com = dep + ligne['Code commune'].zfill(3)
+            pop_yonne[2008][code_com] = ptot
+
+codes_imm = [nom_vers_code[v] for v in aglo_imm]
+codes_agglo = [nom_vers_code[v] for v in aglo_total]
+
+evol_auxerre = [pop_yonne[a][nom_vers_code["Auxerre"]] for a in annees]
+evol_imm = [sum(pop_yonne[a].get(c, 0) for c in codes_imm) for a in annees]
+evol_agglo = [sum(pop_yonne[a].get(c, 0) for c in codes_agglo) for a in annees]
+evol_yonne = [sum(pop_yonne[a].values()) for a in annees]
+evol_bourgogne = [pop_bourgogne[a] for a in annees]
+
+top_10_2023 = sorted(pop_yonne[2023].items(), key=lambda x: x[1], reverse=True)[:10]
+
+
+
+#Affichage des résultats
+print("=== RÉSUMÉ CHIFFRÉ ===")
+for i, a in enumerate(annees):
+    print(f"{a} | Auxerre: {evol_auxerre[i]:,} | Agglo imm (5): {evol_imm[i]:,} | "
+          f"Agglo tot (29): {evol_agglo[i]:,}".replace(",", " "))
+
+def var_pct(v_init, v_fin):
+    return ((v_fin - v_init) / v_init) * 100
+
+print("\n=== VARIATIONS 2008 -> 2023 ===")
+print(f"Auxerre       : {evol_auxerre[-1] - evol_auxerre[0]:+d} ({var_pct(evol_auxerre[0], evol_auxerre[-1]):+.2f}%)")
+print(f"Agglo imm (5) : {evol_imm[-1] - evol_imm[0]:+d} ({var_pct(evol_imm[0], evol_imm[-1]):+.2f}%)")
+print(f"Agglo tot (29): {evol_agglo[-1] - evol_agglo[0]:+d} ({var_pct(evol_agglo[0], evol_agglo[-1]):+.2f}%)")
+print(f"Yonne (89)    : {evol_yonne[-1] - evol_yonne[0]:+d} ({var_pct(evol_yonne[0], evol_yonne[-1]):+.2f}%)")
+print(f"Bourgogne     : {evol_bourgogne[-1] - evol_bourgogne[0]:+d} ({var_pct(evol_bourgogne[0], evol_bourgogne[-1]):+.2f}%)")
+
+print("\n=== TOP 10 COMMUNES DE L'YONNE ===")
+for c, pop in top_10_2023:
+    valeurs = [pop_yonne[a].get(c, 0) for a in annees]
+    print(f"{code_vers_nom[c]:25s} : 2008={valeurs[0]}, 2016={valeurs[1]}, 2021={valeurs[2]}, 2023={valeurs[3]}, max={max(valeurs)}")
+
+
+print("\n=== ÉVOLUTION DE LA POPULATION DE L'YONNE (89) ===")
+print(f"{'Yonne (89)':25s} : 2008={evol_yonne[0]}, 2016={evol_yonne[1]}, 2021={evol_yonne[2]}, 2023={evol_yonne[3]}, max={max(evol_yonne)}")
+
+print("\n=== ÉVOLUTION TOTALE DE LA BOURGOGNE ===")
+print(f"{'Bourgogne (21,58,71,89)':25s} : 2008={evol_bourgogne[0]}, 2016={evol_bourgogne[1]}, 2021={evol_bourgogne[2]}, 2023={evol_bourgogne[3]}, max={max(evol_bourgogne)}")
+
+
+fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 10))
+
+# Graphique Auxerre et ses agglomérations
+ax1.plot(annees, evol_auxerre, marker='o', label='Auxerre')
+ax1.plot(annees, evol_imm, marker='s', label='Agglo immédiate (5 communes)')
+ax1.plot(annees, evol_agglo, marker='^', label='Agglo totale (29 communes)')
+ax1.set_title("Évolution d'Auxerre et son agglomération")
+ax1.set_xlabel("Année")
+ax1.set_ylabel("Population totale")
+ax1.set_xticks(annees)
+ax1.legend()
+ax1.grid(True, linestyle='--', alpha=0.6)
+
+# Graphique Top 10 communes de l'Yonne
+for c, pop in top_10_2023:
+    valeurs = [pop_yonne[a].get(c, 0) for a in annees]
+    ax2.plot(annees, valeurs, marker='.', label=code_vers_nom[c])
+ax2.set_title("Top 10 des communes de l'Yonne")
+ax2.set_xlabel("Année")
+ax2.set_ylabel("Population totale")
+ax2.set_xticks(annees)
+ax2.legend(fontsize=8, loc='center right')
+ax2.grid(True, linestyle='--', alpha=0.6)
+
+# Graphique Total Yonne
+ax3.plot(annees, evol_yonne, marker='D', color='Blue', linewidth=2)
+for i in range(len(annees)):
+    ax3.text(annees[i], evol_yonne[i] + 300, f"{evol_yonne[i]:,}".replace(",", " "),
+             ha='center', fontsize=9, fontweight='bold')
+ax3.set_title("Évolution totale du département (Yonne)")
+ax3.set_xlabel("Année")
+ax3.set_ylabel("Population totale")
+ax3.set_xticks(annees)
+ax3.grid(True, linestyle='--', alpha=0.6)
+
+# Graphique Total Bourgogne
+ax4.plot(annees, evol_bourgogne, marker='D', color='Green', linewidth=2)
+for i in range(len(annees)):
+    ax4.text(annees[i], evol_bourgogne[i] + 800, f"{evol_bourgogne[i]:,}".replace(",", " "),
+             ha='center', fontsize=9, fontweight='bold')
+ax4.set_title("Évolution totale de la Bourgogne")
+ax4.set_xlabel("Année")
+ax4.set_ylabel("Population totale")
+ax4.set_xticks(annees)
+ax4.grid(True, linestyle='--', alpha=0.6)
+
+plt.tight_layout()
+#plt.savefig('evolution_population_complete.png', dpi=150)
+plt.show()
